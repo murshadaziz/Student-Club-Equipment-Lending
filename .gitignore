@@ -1,0 +1,5 @@
+# Local database (recreate with: php db/seed.php)
+db/*.sqlite
+db/*.sqlite-journal
+*.log
+.DS_Store

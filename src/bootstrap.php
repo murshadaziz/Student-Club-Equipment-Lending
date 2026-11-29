@@ -127,7 +127,7 @@ function start_session(): void
         'path'     => '/',
         'httponly' => true,      // JavaScript cannot read the session cookie
         'samesite' => 'Lax',     // not sent on cross-site POSTs
-        'secure'   => !empty($_SERVER['HTTPS']),
+        'secure'   => !empty($_SERVER['HTTPS']) || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https',
     ]);
     session_start();
 }

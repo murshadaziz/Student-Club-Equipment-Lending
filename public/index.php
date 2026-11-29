@@ -49,12 +49,12 @@ require __DIR__ . '/../src/bootstrap.php';
       <form id="login-form">
         <div class="field">
           <label for="l-email">Email</label>
-          <input type="email" id="l-email" name="email" autocomplete="username" required aria-describedby="l-email-err">
+          <input type="email" id="l-email" name="email" placeholder="manager@club.test" autocomplete="username" required aria-describedby="l-email-err">
           <p class="field-error" id="l-email-err"></p>
         </div>
         <div class="field">
           <label for="l-password">Password</label>
-          <input type="password" id="l-password" name="password" autocomplete="current-password" required aria-describedby="l-password-err">
+          <input type="password" id="l-password" name="password" placeholder="clubgear" autocomplete="current-password" required aria-describedby="l-password-err">
           <p class="field-error" id="l-password-err"></p>
         </div>
         <button type="submit">Log in</button>

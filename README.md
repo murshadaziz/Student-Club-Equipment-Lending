@@ -69,7 +69,7 @@ To reset the database at any time, run `php db/seed.php` again.
 
 ## Demo Accounts
 
-Password for every account: `Gear#2026`
+Password for every account: `clubgear`
 
 | Email | Role |
 |---|---|

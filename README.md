@@ -74,10 +74,10 @@ Password for every account: `Gear#2026`
 | Email | Role |
 |---|---|
 | `manager@club.test` | Manager (approve, reject, return) |
-| `ayesha@club.test` | Member |
-| `bilal@club.test` | Member |
-| `sana@club.test` | Member |
-| `omar@club.test` | Member |
+| `armaghan@club.test` | Member |
+| `rida@club.test` | Member |
+| `manahil@club.test` | Member |
+| `ali@club.test` | Member |
 
 ## Run the Tests
 

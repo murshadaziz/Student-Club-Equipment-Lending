@@ -167,4 +167,40 @@ describe('Security middleware (DB-free Express tests)', () => {
     expect(result.stderr).toMatch(/MONGODB_URI/);
     expect(result.stderr).toMatch(/JWT_SECRET/);
   });
+
+  test('config.js defaults to PORT=3000, HOST=0.0.0.0, COOKIE_SECURE=false, TRUST_PROXY=false', () => {
+    const { loadConfig } = require('../src/config');
+    const cfg = loadConfig({
+      MONGODB_URI: 'mongodb://127.0.0.1:27017/test',
+      JWT_SECRET: 'dummy-test-value',
+    });
+    expect(cfg.port).toBe(3000);
+    expect(cfg.host).toBe('0.0.0.0');
+    expect(cfg.cookieSecure).toBe(false);
+    expect(cfg.trustProxy).toBe(false);
+  });
+
+  test('Unknown /api/* returns JSON 404, never HTML', async () => {
+    const res = await request(app).get('/api/nope');
+    expect(res.status).toBe(404);
+    expect(res.headers['content-type']).toMatch(/application\/json/i);
+    expect(res.body.code).toBe('not_found');
+  });
+
+  test('Helmet omits upgrade-insecure-requests and HSTS over plain HTTP (COOKIE_SECURE=false)', async () => {
+    const res = await request(app).get('/api/health');
+    expect(res.headers['strict-transport-security']).toBeUndefined();
+    expect(res.headers['content-security-policy'] || '').not.toMatch(/upgrade-insecure-requests/i);
+  });
+
+  test('Serves React build HTML on / and SPA fallback /reservations when client/dist exists', async () => {
+    const resHome = await request(app).get('/');
+    const resSpa = await request(app).get('/reservations');
+    expect(resHome.status).toBe(200);
+    expect(resHome.headers['content-type']).toMatch(/text\/html/i);
+    expect(resHome.text).toMatch(/Club Gear Room/);
+    expect(resSpa.status).toBe(200);
+    expect(resSpa.headers['content-type']).toMatch(/text\/html/i);
+    expect(resSpa.text).toBe(resHome.text);
+  });
 });

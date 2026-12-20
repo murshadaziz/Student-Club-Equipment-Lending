@@ -11,12 +11,12 @@ Same problem and users as Assignments 1 and 2. Student club members browse and r
 
 | Stage | What was done |
 |---|---|
-| Planning | Port A2 PHP + SQLite + vanilla JS app to MERN without losing any validation rule, status code, error code, or visual identity. Scope additions: self-registration, damage reports, summary dashboard, Docker Compose + Nginx deploy. |
+| Planning | Port A2 PHP + SQLite + vanilla JS app to MERN without losing any validation rule, status code, error code, or visual identity. Scope additions: self-registration, damage reports, summary dashboard, single-server deployment (`npm start` + Docker Compose `app` + `mongo`). |
 | Analysis | Mapped every SQLite table/constraint to Mongoose schemas (`docs/data-mapping.md`) and every PHP endpoint to RESTful Express routes (`docs/api.md`). Identified standalone MongoDB concurrency difference (`BEGIN IMMEDIATE` → insert-then-recheck). |
-| Design | Designed 4 Mongoose collections (`users`, `items`, `reservations`, `damageReports`), JWT httpOnly cookie + custom-header CSRF strategy, reusable React components, and single-origin Nginx reverse proxy architecture. |
+| Design | Designed 4 Mongoose collections (`users`, `items`, `reservations`, `damageReports`), JWT httpOnly cookie + custom-header CSRF strategy, reusable React components, and a single-origin Express server serving both `/api` and `client/dist`. |
 | Development | Express 4 + Mongoose + Zod backend with modular routes/middleware; React 19 + Vite + React Router client reusing A2's CSS variables, cards, dark theme, and 600px/960px breakpoints. |
-| Testing | Jest + Supertest + `mongodb-memory-server` API suite covering A2 TC1–TC11 plus registration, rate limiting, NoSQL injection, damage reports, and summary. Vitest + Testing Library tests for React components. |
-| Deployment | Docker Compose (`mongo:7`, Node 22 `api`, Nginx `web`) with internal-only Mongo/API containers and port 80 public entrypoint (`docs/deploy-azure.md`). |
+| Testing | Jest + Supertest + `mongodb-memory-server` API suite covering A2 TC1–TC11 plus registration, rate limiting, NoSQL injection, damage reports, and summary; DB-free unit/middleware suite; Vitest + Testing Library tests for React components. |
+| Deployment | Single Express process (`npm start` on `0.0.0.0:3000`, optional `pm2` + port 80 via `setcap`) OR 2-service Docker Compose (`app` + internal `mongo:7`) — see [docs/deploy-azure.md](docs/deploy-azure.md). |
 | Maintenance | Healthcheck endpoint (`/api/health`), structured error handling, strict env validation (`config.js` fails fast if required vars are missing). |
 
 ## 3. Client vs server responsibilities
@@ -32,12 +32,12 @@ Same problem and users as Assignments 1 and 2. Student club members browse and r
 ## 4. Architecture
 
 ```
-Browser  ──HTTP :80──>  Nginx (web)
-                          ├── /        -> static React build (SPA fallback)
-                          └── /api/    -> Express API (api:5000) ──> MongoDB (mongo:27017)
+Browser  ──HTTP :3000 (or :80)──>  Express (single Node process)
+                                     ├── /api/*  -> REST API ──> MongoDB (mongo:27017)
+                                     └── /*      -> static React build (client/dist) + SPA fallback
 ```
 
-In local development, Vite's dev server (`localhost:5173`) proxies `/api` to Express (`localhost:5000`), keeping cookies same-origin with no CORS configuration required.
+In local development, `npm run dev` runs `nodemon` (Express on `:3000`) and Vite (`:5173`, proxying `/api` to `localhost:3000`). In production, one Express process serves both the API and the built React app from the same origin, so no CORS setup is needed.
 
 ## 5. Data model
 

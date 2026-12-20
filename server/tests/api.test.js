@@ -39,12 +39,16 @@ async function loginAgent(email, password = DEMO_PASSWORD) {
 }
 
 beforeAll(async () => {
-  mongoServer = await MongoMemoryServer.create();
-  await mongoose.connect(mongoServer.getUri());
+  if (process.env.TEST_MONGODB_URI) {
+    await mongoose.connect(process.env.TEST_MONGODB_URI);
+  } else {
+    mongoServer = await MongoMemoryServer.create();
+    await mongoose.connect(mongoServer.getUri());
+  }
   app = createApp(TEST_CONFIG, { authRateLimit: { max: 100, windowMs: 60000 } });
   seeded = await seedDatabase({ bcryptCost: 4 });
   itemsByName = Object.fromEntries(seeded.items.map((i) => [i.name, i]));
-});
+}, 180000);
 
 afterAll(async () => {
   await mongoose.disconnect();

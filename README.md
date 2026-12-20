@@ -1,202 +1,141 @@
-# Club Gear Room: Student Club Equipment Lending
+# Club Gear Room — Student Club Equipment Lending (MERN)
 
-**Course:** Web Technologies  
-**Assignment 2:** PHP and Fetch Application (extends Assignment 1)  
+**Course:** CS344 Web Engineering  
+**Assignment 3:** React + Express + MongoDB (ports Assignment 2)  
 **Assigned idea:** #22 Student Club Equipment Lending  
-**Assigned rule / data variant:** TODO: Write the extra rule your instructor gave you here and explain where it is enforced.  
-**Author:** Murshad, Software Engineering, NUST
+**Assigned rule / data variant:** **TODO (Murshad fills this in):** `SPEC-assignment-3.md` section 1 still contains a placeholder. Add the instructor-assigned rule here, implement it server-side, and add tests for it.  
+**Author:** Murshad Aziz, Software Engineering, NUST  
+**Live URL:** _TODO: add `http://<Azure VM Public IP>` after deploying with [docs/deploy-azure.md](docs/deploy-azure.md)_
 
-| Assignment | Where to find it |
-|---|---|
-| 1: Client-side app | Branch `assignment-1`, tag `a1-submission` |
-| 2: PHP + SQLite + Fetch | This branch, `assignment-2` |
+## Three-Stage Progression
 
-## The Problem (unchanged from Assignment 1)
+| Assignment | Stack | Where to find it |
+|---|---|---|
+| 1: Client-side app | HTML + CSS + vanilla JS (`localStorage`) | Branch `assignment-1`, tag `a1-submission` |
+| 2: Server-side app | PHP + SQLite + Fetch | Branch `assignment-2` |
+| 3: Full-stack MERN | React + Vite + Express + MongoDB + Docker | This branch (`assignment-3`) |
 
-A student club shares equipment (cameras, microphones, projectors). Requests happen over chat, double bookings occur, and nobody knows what condition an item was returned in.
+## What's New in Assignment 3
 
-**Users:** Club members who request equipment, and the equipment manager who approves requests and checks items back in.
-
-**Core workflow:** Browse inventory → Reserve an item → Manager approves or rejects → Item is returned with a checklist and its condition is updated.
-
-## What Changed in Assignment 2
-
-| Assignment 1 (browser only) | Assignment 2 (server) |
-|---|---|
-| Data in JavaScript arrays + `localStorage` | Data in SQLite through PHP PDO |
-| Anyone could do anything | Login, sessions, roles, and ownership checks |
-| Validation in the browser only | Validation again on the server |
-| Page rebuilt from local state | Page loads data with `fetch()` + `async/await` from JSON endpoints |
-
-## Requirements
-
-- PHP 8.5 (also compatible with PHP 8.3 and 8.4).
-- The `pdo_sqlite` extension.
-- The test runner also requires the `curl` extension.
-
-Check your PHP installation in PowerShell:
-
-```powershell
-php -v
-php -m | findstr /i "PDO sqlite curl"
-```
-
-## Run It Locally
-
-Clone the repository:
-
-```powershell
-git clone https://github.com/murshadaziz/Student-Club-Equipment-Lending.git
-cd Student-Club-Equipment-Lending
-git checkout assignment-2
-```
-
-Seed the database:
-
-```powershell
-php db/seed.php
-```
-
-Start the PHP development server:
-
-```powershell
-php -S localhost:8000 -t public
-```
-
-Open [http://localhost:8000](http://localhost:8000).
-
-To reset the database at any time, run `php db/seed.php` again.
+- **MERN architecture:** Express 4 + Mongoose REST API, React 19 + Vite + React Router client.
+- **Self-registration:** `POST /api/auth/register` creates `member` accounts only (`role` field is stripped/ignored).
+- **Damage & maintenance reports:** Any logged-in member can report problems on equipment (optionally linked to their own approved/returned reservation). Filing a `major` report automatically sets the item condition to `Needs repair`; managers can resolve reports and restore condition when the last open major report is resolved.
+- **Manager summary dashboard:** `GET /api/summary` (manager-only) shows counts of items by computed status, reservations by status, open damage reports, and top 3 most-borrowed items.
+- **Security upgrades:** JWT in `httpOnly` `SameSite=Lax` cookies, bcrypt cost 12, `helmet`, `express-rate-limit` on auth endpoints, 10 KB body limit, custom-header + JSON CSRF guard, and recursive MongoDB operator (`$` / `.`) rejection.
+- **Deployment:** Single-origin Docker Compose + Nginx setup for an Azure Ubuntu VM.
 
 ## Demo Accounts
 
-Password for every account: `clubgear`
+Password for every demo account: `clubgear`
 
 | Email | Role |
 |---|---|
-| `manager@club.test` | Manager (approve, reject, return) |
+| `manager@club.test` | Manager (approve, reject, return, resolve reports, summary dashboard) |
 | `armaghan@club.test` | Member |
 | `rida@club.test` | Member |
 | `manahil@club.test` | Member |
 | `ali@club.test` | Member |
 
-## Run the Tests
+## Local Development Setup
 
-```powershell
-php tests/run_tests.php
+### Prerequisites
+- Node.js 22 LTS (Node 20+ supported)
+- MongoDB 7 (local or Atlas)
+
+### 1. Server (`server/`)
+```bash
+cd server
+cp .env.example .env
+# Edit .env with your MONGODB_URI and a long random JWT_SECRET
+npm install
+npm run seed
+npm run dev
+```
+The API listens on `http://localhost:5000` (health check: `GET /api/health`).
+
+### 2. Client (`client/`)
+```bash
+cd client
+npm install
+npm run dev
+```
+Open `http://localhost:5173`. Vite proxies `/api` requests to `http://localhost:5000`.
+
+### Environment Variables (`server/.env.example`)
+
+| Variable | Description | Default |
+|---|---|---|
+| `NODE_ENV` | `development`, `test`, or `production` | `development` |
+| `PORT` | Express listen port | `5000` |
+| `MONGODB_URI` | MongoDB connection string (required) | — |
+| `JWT_SECRET` | Secret key for signing JWTs (required) | — |
+| `COOKIE_SECURE` | Set `true` only when served over HTTPS | `false` |
+
+`server/src/config.js` exits immediately with a clear error if `MONGODB_URI` or `JWT_SECRET` is missing.  
+For Docker Compose production deployment, see [`.env.production.example`](.env.production.example) and [docs/deploy-azure.md](docs/deploy-azure.md).
+
+## Running Tests
+
+### Server API tests (Jest + Supertest + `mongodb-memory-server`)
+No running MongoDB instance is required.
+```bash
+cd server
+npm test
 ```
 
-The script:
-- Builds a temporary database.
-- Starts its own server on port 8765 (`TEST_PORT` can change this).
-- Runs every check over real HTTP with cookies and the CSRF header.
-- Deletes everything afterward.
+### Client component tests (Vitest + Testing Library)
+```bash
+cd client
+npm test
+```
 
-Your actual database is not affected.
+### Production client build
+```bash
+cd client
+npm run build
+```
 
-| # | What it checks | Expected |
-|---|---|---|
-| TC1 | Empty, past, impossible, and unknown input; wrong password | 422 with per-field errors, 401 for bad login |
-| TC2 | Create a reservation, update it, then read it back | 201, 200, change persisted |
-| TC3 | Calling the API without logging in | 401 |
-| TC4 | Another member edits, deletes, or lists someone else's reservation | 403, 403, hidden |
-| TC5 | Member tries to approve or return; manager approves; editing after approval | 403, 403, 200, 409 |
-| TC6 | Missing or wrong CSRF token | 403 `csrf` |
-| TC7 | Booking dates that overlap an existing booking | 409 `conflict` |
-| TC8 | Return with incomplete checklist, malformed checklist, valid return, return twice | 422, 422, 200, 409 |
-| TC9 | Cancel own pending reservation, cancel twice, bad ID | 200, 404, 400 |
-| TC10 | SQL injection text, LIKE wildcards, unknown filter, `<script>` text, wrong HTTP method | Treated as text, 422, 405 |
-| TC11 | Session info, logout | Role reported, 401 after logout |
+## Documentation
 
-### Test Results
-
-<img src="docs/screenshots/testcases.png" width="300">
+- [REST API Reference](docs/api.md)
+- [SQLite → MongoDB Data Mapping](docs/data-mapping.md)
+- [Design Note](DESIGN.md)
+- [Azure VM Deployment Guide](docs/deploy-azure.md)
 
 ## Screenshots
 
-| Mobile | Tablet | Desktop |
-|---|---|---|
-| ![Mobile](docs/screenshots/mobile.png) | ![Tablet](docs/screenshots/tablet.png) | ![Desktop](docs/screenshots/laptop.png) |
+> **Note:** Existing screenshots in `docs/screenshots/` are from Assignment 2. Retake mobile, tablet, desktop, and test-run screenshots after deploying or running the Assignment 3 React app locally.
 
-## Project Structure
+## Project Layout
 
 ```text
-public/                 The only folder the web server exposes
-  index.php             Main page (PHP so the CSRF token is HTML-encoded into it)
-  app.js                Fetch UI: loading, empty, success and error states
-  style.css             Same look as Assignment 1, plus dark theme
-  api/
-    session.php         GET    who am I + CSRF token
-    login.php           POST   log in
-    logout.php          POST   log out
-    items.php           GET    inventory with search/filter (public)
-    reservations.php    GET / POST / PUT / DELETE reservation CRUD
-    decide.php          POST   approve or reject (manager)
-    return.php          POST   check item back in (manager)
-
-src/                    PHP code the browser can never request directly
-  bootstrap.php         PDO connection, sessions, CSRF, JSON helpers, error handling
-  validation.php        Server-side validators
-  reservations.php      Conflict check, item status, response shaping
-
-db/
-  schema.sql            Tables, constraints, indexes
-  seed.php              Creates the database and loads sample data
-
-tests/
-  run_tests.php         End-to-end API tests
-
-DESIGN.md               Design note
-Dockerfile              Docker deployment configuration
+client/               React 19 + Vite + React Router frontend
+  src/
+    api/              fetch wrapper (credentials: include, X-Requested-With, error mapping)
+    components/       ItemCard, ItemFilters, ReservationForm, ReservationList, StatusBadge,
+                      ReturnChecklistModal, ReportForm, Loading, EmptyState, ErrorState,
+                      Toast, ProtectedRoute
+    context/          AuthContext
+    pages/            Inventory, MyReservations, Reports, ManagerDashboard, Login, Register, NotFound
+    test/             Vitest + Testing Library component tests
+server/               Express 4 + Mongoose backend
+  src/
+    models/           User, Item, Reservation, DamageReport
+    routes/           auth, items, reservations, reports, summary
+    middleware/       auth, requireRole, csrf, sanitize, validate, errorHandler, rateLimit
+    utils/            dates, itemStatus
+  scripts/seed.js     Drops and reseeds demo data (refuses production without --force)
+  tests/              Jest + Supertest + mongodb-memory-server API suite
+deploy/               Dockerfile.server, Dockerfile.client, nginx.conf
+docs/                 api.md, data-mapping.md, deploy-azure.md, screenshots/
+docker-compose.yml    mongo:7 + api + nginx web stack
 ```
 
-## JSON API
+## AI Assistance Disclosure
 
-All responses are JSON.
+AI coding assistance was used to port the Assignment 2 PHP/SQLite/vanilla-JS codebase to MERN (Express routes, Mongoose models, React components, test suites, Docker/Nginx configuration, and documentation), following `SPEC-assignment-3.md` and reusing the Assignment 2 PHP logic and CSS as the reference specification. All code and tests should be reviewed, understood, and verified by the author before final submission.
 
-Example error response:
+## Attributions
 
-```json
-{
-  "error": "message",
-  "code": "validation",
-  "fields": {
-    "purpose": "..."
-  }
-}
-```
-
-Every `POST`, `PUT`, and `DELETE` request requires an `X-CSRF-Token` header (obtained from `GET api/session.php`).
-
-| Endpoint | Who | Success | Errors |
-|---|---|---|---|
-| `GET api/items.php?q=&condition=&status=` | Anyone | 200 | 422 |
-| `GET api/reservations.php` | Logged in (members see own, manager sees all) | 200 | 401 |
-| `POST api/reservations.php` | Logged in | 201 | 401, 403 CSRF, 409 conflict, 422 |
-| `PUT api/reservations.php?id=N` | Owner, pending only | 200 | 401, 403, 404, 409, 422 |
-| `DELETE api/reservations.php?id=N` | Owner, pending only | 200 | 401, 403, 404, 409 |
-| `POST api/decide.php` | Manager | 200 | 401, 403, 404, 409, 422 |
-| `POST api/return.php` | Manager | 200 | 401, 403, 404, 409, 422 |
-
-## Security Notes
-
-- **Prepared statements:** Every query that includes user input uses PDO prepared statements with native (non-emulated) preparation. Search text is also escaped for `LIKE` wildcards.
-- **Server-side validation:** Dates are parsed strictly, IDs and enums are whitelisted, and text lengths are checked. Browser validation is only a convenience.
-- **Output encoding:** The browser builds the page with `textContent`, never `innerHTML`. PHP uses `htmlspecialchars` through `e()` for HTML output. JSON is encoded with `JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT`, so `<` becomes `\u003C`.
-- **Sessions:** Cookies use `HttpOnly` and `SameSite=Lax`; strict mode is enabled; the session ID is regenerated at login and logout. User identity always comes from the session, never from the request.
-- **Ownership:** Members can only see, edit, and cancel their own reservations. This check is performed in PHP on every request.
-- **Roles:** Approve, reject, and return operations are manager-only on the server, not just hidden in the UI.
-- **CSRF:** A random per-session token must be sent in the `X-CSRF-Token` header and is compared using `hash_equals`. Requests must also use `application/json`.
-- **Passwords:** Passwords are stored using `password_hash` and checked using `password_verify`. Login gives the same error for an incorrect email or password.
-- **Race conditions:** Writes use `BEGIN IMMEDIATE`, so two requests cannot book the same item at the same time.
-- **Errors:** Unexpected errors are logged on the server, and the browser only receives a generic message.
-- **Browser storage:** Holds one non-sensitive value: the light/dark theme (`clubGear.theme`).
-
-**Known limitations (planned for Assignment 3):** No login rate limiting, no self-registration, and no password change.
-
-## Deploying
-
-GitHub Pages cannot run PHP.
-
-For a hosted demo, use any PHP-compatible host or the included `Dockerfile` on Render/Railway.
-
-SQLite data may reset when the container restarts. `db/seed.php` runs at build time so the demo always starts with sample data.
+- Based on Assignment 1 and Assignment 2 of Club Gear Room (Murshad Aziz, NUST).
+- Built with React, Vite, React Router, Express, Mongoose, Zod, bcryptjs, jsonwebtoken, helmet, express-rate-limit, Jest, Supertest, mongodb-memory-server, Vitest, Testing Library, and Nginx.

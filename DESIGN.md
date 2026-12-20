@@ -1,60 +1,64 @@
-# Design Note: Club Gear Room (Assignment 2)
+# Design Note: Club Gear Room (Assignment 3 — MERN)
 
-Idea #22, Student Club Equipment Lending. This note extends the Assignment 1 design note (see branch `assignment-1`).
+Idea #22: Student Club Equipment Lending. Course: CS344 Web Engineering. Author: Murshad (NUST).  
+This note extends the Assignment 1 (`assignment-1`) and Assignment 2 (`assignment-2`) design notes.
 
 ## 1. User and problem
 
-Same as Assignment 1. Members request club equipment; the equipment manager approves requests and checks items back in. Bookings must not overlap and the condition of returned items must be recorded.
+Same problem and users as Assignments 1 and 2. Student club members browse and reserve shared equipment; the equipment manager approves/rejects requests and checks returned items back in with a 4-item checklist. Assignment 3 ports the entire stack to **React + Express + MongoDB**, adds self-registration, damage & maintenance reports, and a manager summary dashboard, and packages everything for Docker Compose deployment on an Azure Ubuntu VM.
 
-Assignment 2 adds what the browser-only version could not do: data that survives a refresh and is shared between devices, and a server that decides who is allowed to do what.
+## 2. WDLC for Assignment 3
 
-## 2. WDLC for this stage
-
-| Stage | What I did |
+| Stage | What was done |
 |---|---|
-| Planning | Kept the same user and problem. Scope for A2: database, JSON API, Fetch UI, security. Roles and tests are small now and grow in A3. |
-| Analysis | Found what must move to the server: storage, validation, conflict checks, permissions. Listed the records: users, items, reservations. |
-| Design | Designed the schema and the JSON endpoints before writing UI code. Kept the A1 layout and colours so the app still looks like the same product. |
-| Development | PHP + PDO for the API, vanilla JS with `fetch` and `async/await` for the UI. |
-| Testing | `tests/run_tests.php` runs 40+ checks over real HTTP (validation, ownership, roles, CSRF, conflicts, injection). |
-| Deployment | Runs with PHP's built-in server; optional Dockerfile for a hosted demo. |
-| Maintenance | Assignment 3 extends this base (damage reports, deeper role checks). |
+| Planning | Port A2 PHP + SQLite + vanilla JS app to MERN without losing any validation rule, status code, error code, or visual identity. Scope additions: self-registration, damage reports, summary dashboard, Docker Compose + Nginx deploy. |
+| Analysis | Mapped every SQLite table/constraint to Mongoose schemas (`docs/data-mapping.md`) and every PHP endpoint to RESTful Express routes (`docs/api.md`). Identified standalone MongoDB concurrency difference (`BEGIN IMMEDIATE` → insert-then-recheck). |
+| Design | Designed 4 Mongoose collections (`users`, `items`, `reservations`, `damageReports`), JWT httpOnly cookie + custom-header CSRF strategy, reusable React components, and single-origin Nginx reverse proxy architecture. |
+| Development | Express 4 + Mongoose + Zod backend with modular routes/middleware; React 19 + Vite + React Router client reusing A2's CSS variables, cards, dark theme, and 600px/960px breakpoints. |
+| Testing | Jest + Supertest + `mongodb-memory-server` API suite covering A2 TC1–TC11 plus registration, rate limiting, NoSQL injection, damage reports, and summary. Vitest + Testing Library tests for React components. |
+| Deployment | Docker Compose (`mongo:7`, Node 22 `api`, Nginx `web`) with internal-only Mongo/API containers and port 80 public entrypoint (`docs/deploy-azure.md`). |
+| Maintenance | Healthcheck endpoint (`/api/health`), structured error handling, strict env validation (`config.js` fails fast if required vars are missing). |
 
-## 3. Browser (client) vs server
+## 3. Client vs server responsibilities
 
-| Browser | Server (PHP) |
+| React Client (`client/`) | Express + MongoDB Server (`server/`) |
 |---|---|
-| Draw the page and states (loading, empty, error, success) | Store data in SQLite through PDO |
-| Collect input, quick browser validation | Validate every request again (never trust the client) |
-| Send `fetch()` requests with the CSRF header | Check the session, role, ownership and CSRF token |
-| Remember the theme in `localStorage` | Conflict checks inside a transaction |
-| Show messages from the server | Encode output, log unexpected errors |
+| Routing, responsive UI, dark/light theme (`localStorage`) | Persistent storage in MongoDB via Mongoose |
+| Browser form hints + inline server per-field error rendering | Authoritative validation (Zod + Mongoose validators) |
+| Sends `credentials: 'include'`, `Content-Type: application/json`, and `X-Requested-With: club-gear` | Verifies JWT httpOnly cookie, role, ownership, and CSRF header |
+| Loading, empty, error (with Retry), and `aria-live` toast states | Conflict checks, status computation, bcrypt hashing, rate limiting |
+| Hides manager controls from members (UX only) | Enforces RBAC and ownership on every endpoint (security) |
 
-## 4. Data model
+## 4. Architecture
+
+```
+Browser  ──HTTP :80──>  Nginx (web)
+                          ├── /        -> static React build (SPA fallback)
+                          └── /api/    -> Express API (api:5000) ──> MongoDB (mongo:27017)
+```
+
+In local development, Vite's dev server (`localhost:5173`) proxies `/api` to Express (`localhost:5000`), keeping cookies same-origin with no CORS configuration required.
+
+## 5. Data model
 
 ```
 users 1 ----< reservations >---- 1 items
+  │                                  │
+  └────< damageReports >─────────────┘
+               │
+               └── (optional) reservation
 ```
 
-- **users:** id, name, email (unique), student_id (unique, 6 digits), password_hash, role (member | manager)
-- **items:** id, name, category, item_condition (Good | Fair | Needs repair)
-- **reservations:** id, item_id, user_id, start_date, end_date, purpose, status (pending | approved | rejected | returned), created_at, updated_at, returned_at
-- Item status (Available / Reserved / In use / Under repair) is calculated from condition and approved bookings, not stored.
-- The database also enforces rules with `CHECK` constraints (valid enums, date format, `end_date >= start_date`) and foreign keys, as a second line of defence.
+See [docs/data-mapping.md](docs/data-mapping.md) for the complete SQLite → MongoDB mapping table.
 
-## 5. Request flow (reserve an item)
+- Item status (`Available | Reserved | In use | Under repair`) remains **computed** on read from `condition` and approved reservation date ranges.
+- Dates stay `YYYY-MM-DD` strings (in `Asia/Karachi` timezone) so range comparisons match A2 exactly.
 
-1. Browser: user submits the form; `reportValidity()` runs browser validation.
-2. Browser: `fetch("api/reservations.php", {method: "POST", headers: {"X-CSRF-Token": ...}, body: JSON})`.
-3. Server: method allowed? CSRF token valid? User logged in?
-4. Server: validate fields (dates, ids, text length).
-5. Server: inside `BEGIN IMMEDIATE`: item exists and is usable? dates free? then `INSERT` with a prepared statement and `user_id` taken from the session.
-6. Server: JSON back (`201` or an error with `code` and per-field messages).
-7. Browser: show the success or error message, then reload the list with `fetch`.
+## 6. Key design decisions
 
-## 6. Design decisions
-
-- **Same look as A1:** same colours, cards, and breakpoints (600px, 960px). Added a dark theme, which is the only thing stored in `localStorage`.
-- **Every state is visible:** loading spinner, empty message, error with a "Try again" button, and success or error messages in `aria-live` regions.
-- **Server is the authority:** hiding a button in the UI is not security. Every permission is checked in PHP, and the tests call the API directly to prove it.
-- **Safe output:** DOM text uses `textContent`; PHP HTML output uses `htmlspecialchars`; JSON is hex-encoded for `< > & ' "`.
+- **Standalone MongoDB race safety (insert-then-recheck):** Because standalone MongoDB does not support multi-document transactions like SQLite's `BEGIN IMMEDIATE`, reservation creation performs an overlap check, inserts the `pending` document, and immediately re-checks for any *earlier* overlapping `pending`/`approved` booking on the same item (`createdAt` + `_id` tie-breaker). If a conflict appeared concurrently, the newly inserted document is deleted and `409 conflict` is returned. Updates and manager approvals use atomic conditional `findOneAndUpdate` filters (`{ status: 'pending' }`) followed by a re-check and rollback if needed.
+- **Role-based security & self-registration:** `POST /api/auth/register` uses Zod `.strip()` and forces `role: 'member'`. Manager accounts can only be created via the seed script. Identity always comes from the verified JWT cookie (`req.user`), never from the request body.
+- **Same visual identity, zero CSS framework:** `client/src/styles.css` directly carries over A2's color palette, safety-yellow accent, card borders, badges, dark theme toggle, and 600px/960px breakpoints.
+- **CSRF without server session state:** All write endpoints require both `Content-Type: application/json` and `X-Requested-With: club-gear` alongside `SameSite=Lax` cookies, rejecting otherwise with `403 code: 'csrf'`.
+- **NoSQL injection defense:** A custom middleware rejects `$`-prefixed or dotted keys in `body`, `query`, and `params` before route handlers run, and inventory search text `q` is regex-escaped so it matches literally.
+- **Error contract parity:** Every error uses `{ error, code, fields? }` with the same status codes and `code` strings as Assignment 2.

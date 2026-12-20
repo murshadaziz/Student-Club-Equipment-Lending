@@ -5,6 +5,13 @@ const { createApp } = require('./app');
 async function main() {
   const config = loadConfig();
 
+  if (config.isProd && config.cookieSecure) {
+    console.warn(
+      '[clubgear] WARNING: NODE_ENV=production with COOKIE_SECURE=true. ' +
+      'Login cookies will NOT be sent over plain HTTP. Use HTTPS or set COOKIE_SECURE=false.'
+    );
+  }
+
   try {
     await mongoose.connect(config.mongoUri);
     console.log('[clubgear] Connected to MongoDB.');
@@ -14,8 +21,12 @@ async function main() {
   }
 
   const app = createApp(config);
-  const server = app.listen(config.port, () => {
-    console.log(`[clubgear] API listening on port ${config.port} (${config.nodeEnv}).`);
+  const server = app.listen(config.port, config.host, () => {
+    const displayHost = config.host === '0.0.0.0' ? 'localhost' : config.host;
+    console.log(
+      `[clubgear] Server listening on http://${config.host}:${config.port} ` +
+      `(local: http://${displayHost}:${config.port}, env: ${config.nodeEnv}).`
+    );
   });
 
   const shutdown = async (signal) => {

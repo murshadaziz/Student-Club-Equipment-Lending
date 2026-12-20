@@ -1,3 +1,5 @@
+const fs = require('fs');
+const path = require('path');
 const express = require('express');
 const helmet = require('helmet');
 const cookieParser = require('cookie-parser');
@@ -15,12 +17,30 @@ const { createReservationsRouter } = require('./routes/reservations');
 const { createReportsRouter } = require('./routes/reports');
 const { createSummaryRouter } = require('./routes/summary');
 
+const DEFAULT_CLIENT_DIST = path.resolve(__dirname, '../../client/dist');
+
 function createApp(config, options = {}) {
   const app = express();
   app.disable('x-powered-by');
-  app.set('trust proxy', 1);
 
-  app.use(helmet());
+  if (config.trustProxy) {
+    app.set('trust proxy', 1);
+  }
+
+  // Only emit HSTS and CSP upgrade-insecure-requests when serving over HTTPS (COOKIE_SECURE=true).
+  // Otherwise browsers on plain HTTP (e.g. http://<vm-ip>:3000) break by upgrading /assets/* to https://.
+  const cspDirectives = {
+    ...helmet.contentSecurityPolicy.getDefaultDirectives(),
+    'upgrade-insecure-requests': config.cookieSecure ? [] : null,
+  };
+
+  app.use(
+    helmet({
+      strictTransportSecurity: config.cookieSecure,
+      contentSecurityPolicy: { directives: cspDirectives },
+    })
+  );
+
   app.use(cookieParser());
   app.use(express.json({ limit: '10kb' }));
   app.use(rejectMongoOperators);
@@ -54,10 +74,30 @@ function createApp(config, options = {}) {
   app.use('/api/reports', createReportsRouter(auth));
   app.use('/api/summary', createSummaryRouter(auth));
 
+  // Unknown /api/* routes always return JSON 404, never the SPA HTML.
+  app.use('/api', notFoundHandler);
+
+  // Serve built React app from the same Express process (single port, same origin, no CORS needed).
+  const clientDist = options.clientDist || DEFAULT_CLIENT_DIST;
+  const indexHtml = path.join(clientDist, 'index.html');
+  const shouldServeClient = (config.isProd || fs.existsSync(indexHtml)) && fs.existsSync(indexHtml);
+
+  if (shouldServeClient) {
+    app.use(express.static(clientDist));
+    app.get('*', (req, res, next) => {
+      if (req.path.startsWith('/api')) {
+        return next();
+      }
+      return res.sendFile(indexHtml, (err) => {
+        if (err) next(err);
+      });
+    });
+  }
+
   app.use(notFoundHandler);
   app.use(errorHandler);
 
   return app;
 }
 
-module.exports = { createApp };
+module.exports = { createApp, DEFAULT_CLIENT_DIST };

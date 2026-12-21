@@ -5,7 +5,7 @@
 **Assigned idea:** #22 Student Club Equipment Lending  
 **Assigned rule / data variant:** **TODO (Murshad fills this in):** `SPEC-assignment-3.md` section 1 still contains a placeholder. Add the instructor-assigned rule here, implement it server-side, and add tests for it.  
 **Author:** Murshad Aziz, Software Engineering, NUST  
-**Live URL:** _TODO: add `http://<Azure VM Public IP>:<port>` after deploying with [docs/deploy-azure.md](docs/deploy-azure.md)_
+**Live URL:** _TODO: add `https://<your-service>.onrender.com` after deploying with [docs/deploy-render.md](docs/deploy-render.md)_
 
 ## Three-Stage Progression
 
@@ -22,7 +22,7 @@
 - **Damage & maintenance reports:** Any logged-in member can report problems on equipment (optionally linked to their own approved/returned reservation). Filing a `major` report automatically sets the item condition to `Needs repair`; managers can resolve reports and restore condition when the last open major report is resolved.
 - **Manager summary dashboard:** `GET /api/summary` (manager-only) shows counts of items by computed status, reservations by status, open damage reports, and top 3 most-borrowed items.
 - **Security:** JWT in `httpOnly` `SameSite=Lax` cookies, bcrypt cost 12, `helmet`, `express-rate-limit` on auth endpoints, 10 KB body limit, custom-header + JSON CSRF guard, and recursive MongoDB operator (`$` / `.`) rejection.
-- **Deployment:** Run directly with Node 22 + `pm2` + MongoDB, or via Docker Compose (`app` + `mongo`).
+- **Deployment:** Single Node web service on **Render** (`render.yaml`) backed by **MongoDB Atlas** (free M0 cluster). Optional Docker Compose (`app` + `mongo`) is also included.
 
 ## Demo Accounts
 
@@ -39,8 +39,8 @@ Password for every demo account: `clubgear`
 ## Run It Locally (Single Server)
 
 ### Prerequisites
-- Node.js 22 LTS (Node 20+ supported)
-- MongoDB 7 (local, Docker, or Atlas)
+- Node.js 22 LTS
+- MongoDB 7 (local or MongoDB Atlas)
 
 ### Production-style single command flow
 ```bash
@@ -79,10 +79,32 @@ npm run dev       # runs nodemon (API on :3000) + Vite (:5173 proxying /api -> :
 | `PORT` | Listen port | `3000` |
 | `MONGODB_URI` | MongoDB connection string (required) | — |
 | `JWT_SECRET` | Secret key for signing JWTs (required) | — |
-| `COOKIE_SECURE` | Set `true` only when served over HTTPS | `false` |
-| `TRUST_PROXY` | Set `true` only if behind a reverse proxy | `false` |
+| `COOKIE_SECURE` | Set `true` in production over HTTPS (e.g. Render) | `false` |
+| `TRUST_PROXY` | Override proxy trust outside production (always `1` when `NODE_ENV=production`) | `false` |
 
-`server/src/config.js` exits immediately if `MONGODB_URI` or `JWT_SECRET` is missing, and logs a warning at startup if `NODE_ENV=production` and `COOKIE_SECURE=true`.
+`server/src/config.js` exits immediately if `MONGODB_URI` or `JWT_SECRET` is missing, and `server/src/server.js` logs a warning if `NODE_ENV=production` with `COOKIE_SECURE=false`.
+
+## Deployment (Render + MongoDB Atlas)
+
+See the step-by-step guide in [docs/deploy-render.md](docs/deploy-render.md). Summary:
+
+1. Create a free **MongoDB Atlas M0** cluster, database user, and add `0.0.0.0/0` in Network Access.
+2. Seed Atlas from your local machine (PowerShell):
+   ```powershell
+   $env:MONGODB_URI="mongodb+srv://<user>:<password>@<cluster>.mongodb.net/clubgear?retryWrites=true&w=majority"
+   $env:JWT_SECRET="temp"
+   npm run seed -- --force
+   ```
+3. Create a **Render** web service from branch `assignment-3` (or use the root [`render.yaml`](render.yaml) Blueprint):
+   - Build Command: `npm install && npm run build`
+   - Start Command: `npm start`
+   - Health Check Path: `/api/health`
+   - Env vars: `NODE_ENV=production`, `NODE_VERSION=22`, `COOKIE_SECURE=true`, plus secret `MONGODB_URI` and `JWT_SECRET` in the dashboard.
+4. Open your `https://<service>.onrender.com` URL and check `/api/health`.
+
+> **Free tier note:** Render sleeps after ~15 minutes idle; the first load after sleeping is slow (30–60s).
+>
+> **Optional Docker:** `Dockerfile`, `docker-compose.yml` (`app` + `mongo`), and `.env.production.example` are kept as an optional containerized local setup. They are not required for Render.
 
 ## Running Tests
 
@@ -97,7 +119,7 @@ npm --prefix client test                  # Vitest + Testing Library component t
 - [REST API Reference](docs/api.md)
 - [SQLite → MongoDB Data Mapping](docs/data-mapping.md)
 - [Design Note](DESIGN.md)
-- [Azure VM Deployment Guide](docs/deploy-azure.md)
+- [Render + MongoDB Atlas Deployment Guide](docs/deploy-render.md)
 
 ## Screenshots
 
@@ -107,9 +129,10 @@ npm --prefix client test                  # Vitest + Testing Library component t
 
 ```text
 package.json          Root scripts (dev, build, start, seed, test)
-Dockerfile            Multi-stage build (client + server in one container)
-docker-compose.yml    Two services: app + mongo
-.env.production.example  Production env template for Docker Compose
+render.yaml           Render web service Blueprint (branch assignment-3)
+Dockerfile            Optional multi-stage build (client + server in one container)
+docker-compose.yml    Optional two-service stack: app + mongo
+.env.production.example  Optional env template for Docker Compose
 client/               React 19 + Vite + React Router frontend
   public/theme.js     Pre-paint theme script (external for strict CSP)
   src/
@@ -128,7 +151,7 @@ server/               Express 4 + Mongoose backend (also serves client/dist)
     utils/            dates, itemStatus
   scripts/seed.js     Drops and reseeds demo data (refuses production without --force)
   tests/              Jest + Supertest API and unit tests
-docs/                 api.md, data-mapping.md, deploy-azure.md, screenshots/
+docs/                 api.md, data-mapping.md, deploy-render.md, screenshots/
 ```
 
 ## AI Assistance Disclosure

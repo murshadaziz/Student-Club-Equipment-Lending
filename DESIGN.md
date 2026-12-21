@@ -5,7 +5,7 @@ This note extends the Assignment 1 (`assignment-1`) and Assignment 2 (`assignmen
 
 ## 1. User and problem
 
-Same problem and users as Assignments 1 and 2. Student club members browse and reserve shared equipment; the equipment manager approves/rejects requests and checks returned items back in with a 4-item checklist. Assignment 3 ports the entire stack to **React + Express + MongoDB**, adds self-registration, damage & maintenance reports, and a manager summary dashboard, and packages everything for Docker Compose deployment on an Azure Ubuntu VM.
+Same problem and users as Assignments 1 and 2. Student club members browse and reserve shared equipment; the equipment manager approves/rejects requests and checks returned items back in with a 4-item checklist. Assignment 3 ports the entire stack to **React + Express + MongoDB**, adds self-registration, damage & maintenance reports, and a manager summary dashboard, and deploys as a single Node web service on Render backed by MongoDB Atlas.
 
 ## 2. WDLC for Assignment 3
 
@@ -16,7 +16,7 @@ Same problem and users as Assignments 1 and 2. Student club members browse and r
 | Design | Designed 4 Mongoose collections (`users`, `items`, `reservations`, `damageReports`), JWT httpOnly cookie + custom-header CSRF strategy, reusable React components, and a single-origin Express server serving both `/api` and `client/dist`. |
 | Development | Express 4 + Mongoose + Zod backend with modular routes/middleware; React 19 + Vite + React Router client reusing A2's CSS variables, cards, dark theme, and 600px/960px breakpoints. |
 | Testing | Jest + Supertest + `mongodb-memory-server` API suite covering A2 TC1–TC11 plus registration, rate limiting, NoSQL injection, damage reports, and summary; DB-free unit/middleware suite; Vitest + Testing Library tests for React components. |
-| Deployment | Single Express process (`npm start` on `0.0.0.0:3000`, optional `pm2` + port 80 via `setcap`) OR 2-service Docker Compose (`app` + internal `mongo:7`) — see [docs/deploy-azure.md](docs/deploy-azure.md). |
+| Deployment | Single Node web service on Render (`render.yaml`, `npm install && npm run build`, `npm start`) backed by MongoDB Atlas. Optional Docker Compose (`app` + internal `mongo:7`) is kept for local container runs — see [docs/deploy-render.md](docs/deploy-render.md). |
 | Maintenance | Healthcheck endpoint (`/api/health`), structured error handling, strict env validation (`config.js` fails fast if required vars are missing). |
 
 ## 3. Client vs server responsibilities
@@ -32,9 +32,9 @@ Same problem and users as Assignments 1 and 2. Student club members browse and r
 ## 4. Architecture
 
 ```
-Browser  ──HTTP :3000 (or :80)──>  Express (single Node process)
-                                     ├── /api/*  -> REST API ──> MongoDB (mongo:27017)
-                                     └── /*      -> static React build (client/dist) + SPA fallback
+Browser  ──HTTPS──>  Render Proxy  ──HTTP :$PORT──>  Express (single Node process)
+                                                      ├── /api/*  -> REST API ──> MongoDB Atlas
+                                                      └── /*      -> static React build (client/dist) + SPA fallback
 ```
 
 In local development, `npm run dev` runs `nodemon` (Express on `:3000`) and Vite (`:5173`, proxying `/api` to `localhost:3000`). In production, one Express process serves both the API and the built React app from the same origin, so no CORS setup is needed.

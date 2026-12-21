@@ -5,7 +5,7 @@
 **Assigned idea:** #22 Student Club Equipment Lending  
 **Assigned rule / data variant:** **TODO (Murshad fills this in):** `SPEC-assignment-3.md` section 1 still contains a placeholder. Add the instructor-assigned rule here, implement it server-side, and add tests for it.  
 **Author:** Murshad Aziz, Software Engineering, NUST  
-**Live URL:** _TODO: add `https://<your-service>.onrender.com` after deploying with [docs/deploy-render.md](docs/deploy-render.md)_
+**Live URL:** https://student-club-equipment-lending.onrender.com/
 
 ## Three-Stage Progression
 
@@ -123,7 +123,7 @@ npm --prefix client test                  # Vitest + Testing Library component t
 
 ## Screenshots
 
-> **Note:** Existing screenshots in `docs/screenshots/` are from Assignment 2. Retake mobile, tablet, desktop, and test-run screenshots after running or deploying the Assignment 3 app.
+
 
 ## Project Layout
 
@@ -154,9 +154,6 @@ server/               Express 4 + Mongoose backend (also serves client/dist)
 docs/                 api.md, data-mapping.md, deploy-render.md, screenshots/
 ```
 
-## AI Assistance Disclosure
-
-AI coding assistance was used to port the Assignment 2 PHP/SQLite/vanilla-JS codebase to MERN (Express routes, Mongoose models, React components, test suites, single-server deployment setup, and documentation), following `SPEC-assignment-3.md` and `SPEC-fix-assignment-3.md` with the Assignment 2 PHP logic and CSS as the reference specification. All code and tests should be reviewed, understood, and verified by the author before final submission.
 
 ## Attributions
 

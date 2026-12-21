@@ -193,6 +193,24 @@ describe('Security middleware (DB-free Express tests)', () => {
     expect(res.headers['content-security-policy'] || '').not.toMatch(/upgrade-insecure-requests/i);
   });
 
+  test('Production mode enables trust proxy=1 and HTTPS security headers when COOKIE_SECURE=true', async () => {
+    const prodApp = createApp({
+      ...TEST_CONFIG,
+      nodeEnv: 'production',
+      isProd: true,
+      cookieSecure: true,
+      trustProxy: false,
+    });
+    expect(prodApp.get('trust proxy')).toBe(1);
+
+    const res = await request(prodApp)
+      .get('/api/health')
+      .set('X-Forwarded-Proto', 'https');
+    expect(res.status).toBe(200);
+    expect(res.headers['strict-transport-security']).toBeDefined();
+    expect(res.headers['content-security-policy'] || '').toMatch(/upgrade-insecure-requests/i);
+  });
+
   test('Serves React build HTML on / and SPA fallback /reservations when client/dist exists', async () => {
     const resHome = await request(app).get('/');
     const resSpa = await request(app).get('/reservations');

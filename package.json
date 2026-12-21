@@ -4,7 +4,7 @@
   "private": true,
   "description": "Club Gear Room — Student Club Equipment Lending (MERN single-server app)",
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "scripts": {
     "postinstall": "npm --prefix server install --no-audit --no-fund && npm --prefix client install --include=dev --no-audit --no-fund",

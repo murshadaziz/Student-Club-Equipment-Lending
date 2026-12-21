@@ -12,7 +12,7 @@
     "test": "jest --runInBand --forceExit"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "config": {
     "mongodbMemoryServer": {

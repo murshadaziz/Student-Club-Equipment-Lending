@@ -5,10 +5,10 @@ const { createApp } = require('./app');
 async function main() {
   const config = loadConfig();
 
-  if (config.isProd && config.cookieSecure) {
+  if (config.isProd && !config.cookieSecure) {
     console.warn(
-      '[clubgear] WARNING: NODE_ENV=production with COOKIE_SECURE=true. ' +
-      'Login cookies will NOT be sent over plain HTTP. Use HTTPS or set COOKIE_SECURE=false.'
+      '[clubgear] WARNING: NODE_ENV=production with COOKIE_SECURE=false. ' +
+      'Cookies are not marked Secure; set COOKIE_SECURE=true when serving over HTTPS (e.g. Render).'
     );
   }
 

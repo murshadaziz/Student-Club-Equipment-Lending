@@ -23,12 +23,12 @@ function createApp(config, options = {}) {
   const app = express();
   app.disable('x-powered-by');
 
-  if (config.trustProxy) {
+  if (config.isProd || config.trustProxy) {
     app.set('trust proxy', 1);
   }
 
   // Only emit HSTS and CSP upgrade-insecure-requests when serving over HTTPS (COOKIE_SECURE=true).
-  // Otherwise browsers on plain HTTP (e.g. http://<vm-ip>:3000) break by upgrading /assets/* to https://.
+  // When COOKIE_SECURE=false (plain HTTP local testing), omit them so /assets/* stay on http://.
   const cspDirectives = {
     ...helmet.contentSecurityPolicy.getDefaultDirectives(),
     'upgrade-insecure-requests': config.cookieSecure ? [] : null,

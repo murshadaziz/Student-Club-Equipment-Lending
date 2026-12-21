@@ -62,6 +62,7 @@ export default function Login({ onToast }) {
             id="l-password"
             name="password"
             autoComplete="current-password"
+            placeholder="clubgear"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required

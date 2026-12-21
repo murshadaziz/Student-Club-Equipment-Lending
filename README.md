@@ -123,6 +123,9 @@ npm --prefix client test                  # Vitest + Testing Library component t
 
 ## Screenshots
 
+| Mobile | Tablet | Desktop |
+|---|---|---|
+| ![Mobile](docs/screenshots/mobile.png) | ![Tablet](docs/screenshots/tablet.png) | ![Desktop](docs/screenshots/laptop.png) |
 
 
 ## Project Layout
